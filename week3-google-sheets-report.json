@@ -1,0 +1,278 @@
+{
+  "name": "week3-google-sheets-report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "252e9764-a14e-426a-a7d8-2eba61bc27f7",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1AySgtjb6aRvCwfR5JSgAmNTykPnVPR6jemg8qJ2Si1I",
+          "mode": "list",
+          "cachedResultName": "Raw Order Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1AySgtjb6aRvCwfR5JSgAmNTykPnVPR6jemg8qJ2Si1I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1AySgtjb6aRvCwfR5JSgAmNTykPnVPR6jemg8qJ2Si1I/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        0
+      ],
+      "id": "33b8f7f5-3413-4e4a-89c4-73a6343c71c8",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qBRw8mlIgVtNOMEB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const uniqueOrders = new Set();\nconst cleaned = [];\n\nfor (const item of items) {\n\n  let orderId = item.json[\"Order ID\"];\n\n  if (uniqueOrders.has(orderId)) {\n    continue;\n  }\n\n  uniqueOrders.add(orderId);\n\n  let city = item.json.City\n    .toString()\n    .trim()\n    .toLowerCase();\n\n  city = city.charAt(0).toUpperCase() + city.slice(1);\n\n  let amount = item.json.Amount\n    .toString()\n    .replace(\"₹\",\"\")\n    .replace(/,/g,\"\")\n    .trim();\n\n  amount = Number(amount);\n\n  cleaned.push({\n    json:{\n      orderId,\n      city,\n      amount,\n      orderDate:item.json[\"Order Date\"]\n    }\n  });\n\n}\n\nreturn cleaned;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "c6aad4e8-89db-43f2-a9b5-ddff167b673c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "let totalOrders = items.length;\nlet totalRevenue = 0;\n\nconst cityCount = {};\n\nfor (const item of items) {\n\n  totalRevenue += item.json.amount;\n\n  const city = item.json.city;\n\n  cityCount[city] = (cityCount[city] || 0) + 1;\n}\n\nconst topCities = Object.entries(cityCount)\n.sort((a,b)=>b[1]-a[1])\n.slice(0,3);\n\nreturn [{\njson:{\ntotalOrders,\ntotalRevenue,\ntop1:topCities[0]?.[0] || \"\",\ntop1Count:topCities[0]?.[1] || 0,\n\ntop2:topCities[1]?.[0] || \"\",\ntop2Count:topCities[1]?.[1] || 0,\n\ntop3:topCities[2]?.[0] || \"\",\ntop3Count:topCities[2]?.[1] || 0\n}\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        0
+      ],
+      "id": "525d4a87-3bd9-47e9-92ff-4c932d2a4098",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1EQgUXu5cC3duhRLTM4d1qPQKbOkYGrRHG9qzZ7sQorA",
+          "mode": "list",
+          "cachedResultName": "Daily Summary Report",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1EQgUXu5cC3duhRLTM4d1qPQKbOkYGrRHG9qzZ7sQorA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1EQgUXu5cC3duhRLTM4d1qPQKbOkYGrRHG9qzZ7sQorA/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{$now}}",
+            "Total Orders": "={{$json.totalOrders}}",
+            "Total Revenue": "={{$json.totalRevenue}}",
+            "Top 1 City": "={{$json.top1}}",
+            "Top 1 Count": "={{$json.top1Count}}",
+            "Top 2 City": "={{$json.top2}}",
+            "Top 2 Count": "={{$json.top2Count}}",
+            "Top 3 City": "={{$json.top3}}",
+            "Top 3 Count": "={{$json.top3Count}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Orders",
+              "displayName": "Total Orders",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Revenue",
+              "displayName": "Total Revenue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Top 1 City",
+              "displayName": "Top 1 City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Top 1 Count",
+              "displayName": "Top 1 Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Top 2 City",
+              "displayName": "Top 2 City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Top 2 Count",
+              "displayName": "Top 2 Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Top 3 City",
+              "displayName": "Top 3 City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Top 3 Count",
+              "displayName": "Top 3 Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        720,
+        0
+      ],
+      "id": "97226b62-7aab-4f72-8e91-a4d4d577eb4b",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qBRw8mlIgVtNOMEB",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "8aa53a20-6498-4d38-bb93-de9a3854eeeb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e0cefd479fdb69c87c4e3d4d691987c9dc66f00c05ecc69cebae3b36afbccf6a"
+  },
+  "nodeGroups": [],
+  "id": "cN0OpDvDn3Oz4Cb3",
+  "tags": []
+}
